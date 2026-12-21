@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+
+node_modules/
+
+# Foundry build outputs & local broadcast logs
+out/
+cache/
+broadcast/
+
+# Playwright / smoke-test artifacts
+# (artifacts/screenshots/ IS committed — README links to those images)
+test-results/
+playwright-report/

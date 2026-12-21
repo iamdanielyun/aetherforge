@@ -1,0 +1,24 @@
+{
+  "name": "aetherforge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency WebGL/GLSL 3D equipment forge wired to a Solidity ERC-721/ERC-1155 crafting economy.",
+  "author": "Daniel Yun",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "serve": "npx --yes serve .",
+    "indexer": "node indexer/metadata-service.mjs",
+    "test:contracts": "forge test -vv",
+    "test:gas": "forge test --gas-report",
+    "test:smoke": "node tests/smoke.spec.mjs",
+    "build": "forge clean && forge build && forge test -vv"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  },
+  "optionalDependencies": {
+    "@google/genai": "^0.21.0"
+  }
+}

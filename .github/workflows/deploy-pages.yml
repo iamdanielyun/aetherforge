@@ -1,0 +1,59 @@
+name: Deploy forge client to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'contracts/**'
+      - 'script/**'
+      - 'test/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; let an in-flight run finish rather than cancelling it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble the static site
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          # GitHub Pages serves this unprocessed (no Jekyll pass).
+          touch _site/.nojekyll
+          # A 404 that still lands visitors on the forge.
+          cp index.html _site/404.html
+
+      - name: Guard against committed secrets in the published bundle
+        run: |
+          if grep -nEi 'GEMINI_API_KEY|PRIVATE_KEY|AIza[0-9A-Za-z_-]{30,}' _site/index.html; then
+            echo "::error::A secret-looking string reached the published client."
+            exit 1
+          fi
+          echo "No secrets found in _site/index.html"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
