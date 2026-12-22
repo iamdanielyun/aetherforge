@@ -14,12 +14,14 @@ jobs:
         with:
           submodules: recursive
 
+      # Pinned, not `stable`: each Foundry release adds lint rules, and a
+      # portfolio repo should not go red because the toolchain moved underneath it.
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: stable
+          version: v1.11.0
 
-      - name: Build (must be warning-free)
-        run: forge build --deny-warnings
+      - name: Build (must be warning-free, lints included)
+        run: forge build --deny warnings
 
       - name: Test
         run: forge test -vv

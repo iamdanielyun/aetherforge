@@ -37,11 +37,13 @@ jobs:
 
       - name: Guard against committed secrets in the published bundle
         run: |
-          if grep -nEi 'GEMINI_API_KEY|PRIVATE_KEY|AIza[0-9A-Za-z_-]{30,}' _site/index.html; then
-            echo "::error::A secret-looking string reached the published client."
+          # Match secret *values*, not the identifiers: index.html names
+          # GEMINI_API_KEY in a comment explaining that it stays server-side.
+          if grep -nE 'AIza[0-9A-Za-z_-]{33}|0x[0-9a-fA-F]{64}|(GEMINI_API_KEY|PRIVATE_KEY|ETHERSCAN_API_KEY)[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"']{12,}' _site/index.html; then
+            echo "::error::A secret-looking value reached the published client."
             exit 1
           fi
-          echo "No secrets found in _site/index.html"
+          echo "No secret values found in _site/index.html"
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

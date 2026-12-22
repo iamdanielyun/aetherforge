@@ -124,8 +124,10 @@ contract ForgeMaterials1155 is ERC1155, Ownable {
         amounts[1] = POUCH_CORES;
         amounts[2] = POUCH_CATALYSTS;
 
-        _mintBatch(msg.sender, ids, amounts, "");
+        // Emit before `_mintBatch`, which calls `onERC1155BatchReceived` on contract
+        // recipients; a reentrant receiver must not be able to reorder this log.
         emit StarterPouchClaimed(msg.sender);
+        _mintBatch(msg.sender, ids, amounts, "");
     }
 
     // ---------------------------------------------------------------------
@@ -186,6 +188,10 @@ contract ForgeMaterials1155 is ERC1155, Ownable {
     }
 
     function _requireValidMaterial(uint256 id) private pure {
+        // Batch callers validate every id before any state changes, so rejecting the
+        // first invalid entry is the intended behaviour; array length is caller-chosen
+        // and bounded by the block gas limit.
+        // forge-lint: disable-next-line(require-revert-in-loop)
         if (id == 0 || id > MAX_MATERIAL_ID) revert InvalidMaterial(id);
     }
 }

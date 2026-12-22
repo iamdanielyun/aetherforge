@@ -68,11 +68,23 @@ The one implementation wrinkle worth naming: the SVG renderer initially blew the
 
 The page boots into a local forge with reagents already in inventory. You can spin the relic, walk Tiers 1→5, seat gems, watch materials burn and toggle the AR holo shader without a wallet, a network, or a transaction. Wallet Mode is a labelled opt-in that, when it fails for *any* reason — no provider, wrong chain, rejected signature, failed read — logs the reason and drops back to Demo Mode. **The 3D canvas is never blocked behind an error modal.**
 
+### 6. CI caught four lint classes; I fixed three of them properly
+
+My local Foundry was a release behind the one CI installed, and the newer linter failed the build on four rule classes. Three were worth fixing rather than silencing:
+
+- **`weak-prng`** — `claimStarterRelic` seeded from `block.prevrandao`. A block value *looks* random without being unpredictable, and nothing of value rides on this roll (the claim is one per address). I removed the block value entirely and derive the seed from `(msg.sender, tokenCounter)`: honestly deterministic beats dishonestly random.
+- **`reentrancy-events` ×3** — events emitted after external calls. `_safeMint` invokes `onERC721Received` and `_mintBatch` invokes `onERC1155BatchReceived`, so a reentrant recipient could interleave logs that off-chain indexers depend on. Events now precede those calls.
+- **CEI in `upgradeRelic`** — reagent burns previously ran before the state write. Restructured to checks → effects → interactions, with the burns last. A failed burn still reverts the whole upgrade, so behaviour is unchanged; the ordering is just no longer something a reviewer has to reason about.
+
+The fourth, **`require-revert-in-loop`**, is intentional — validating every element and reverting on the first bad one — so it carries a targeted suppression with the reason written next to it, over loops that are either fixed at four iterations or caller-bounded.
+
+I also pinned CI to `v1.11.0` instead of `stable`. Tracking `stable` means a future lint rule can fail a build nobody touched; a pinned toolchain makes the green badge mean something.
+
 ---
 
 ## Verification
 
-- `forge build` — warning-free (zero `Warning (3420)`, zero lints), Solc 0.8.24, optimizer on.
+- `forge build --deny warnings` — clean on Foundry v1.11.0: zero `Warning (3420)` and zero linter findings, Solc 0.8.24, optimizer on.
 - `forge test -vv` — **12 passed, 0 failed**, covering material burn accounting, deterministic power mutation, non-owner rejection on both upgrade and socket paths, full Common→Mythic progression with exact reagent totals (60 / 19 / 5), the Mythic ceiling, socket unlock curve and bounds, zero-address wiring, one-shot starter claims, and `tokenURI` attribute integrity decoded in-test from Base64.
 - `forge script DeployAetherForge` — completes cleanly on a local Anvil chain; client ↔ chain power parity verified by `cast call`.
 - `tests/smoke.spec.mjs` — Playwright asserts zero console errors and zero failed network requests, confirms the frame loop is advancing, re-checks the Keccak parity in-browser, and captures Common / Rare / Mythic / Holographic screenshots at 1440×900 and 390×844.

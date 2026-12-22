@@ -108,11 +108,14 @@ contract AetherRelic721 is ERC721, Ownable {
     }
 
     /// @notice One-time Tier-1 relic so a visitor can drive the forge without an operator.
+    /// @dev The seed is derived only from the claimer and the token counter — deliberately
+    ///      *not* from `block.prevrandao` or any other block value. A block value here would
+    ///      look random without being unpredictable, and nothing of value rides on this roll:
+    ///      the claim is one-per-address, so there is no grinding advantage to deny.
     function claimStarterRelic() external returns (uint256) {
         if (starterRelicClaimed[msg.sender]) revert StarterRelicAlreadyClaimed(msg.sender);
         starterRelicClaimed[msg.sender] = true;
-        uint64 seed =
-            uint64(uint256(keccak256(abi.encodePacked(msg.sender, _nextTokenId, block.prevrandao))));
+        uint64 seed = uint64(uint256(keccak256(abi.encodePacked(msg.sender, _nextTokenId))));
         return _forge(msg.sender, seed, TIER_COMMON);
     }
 
@@ -138,6 +141,7 @@ contract AetherRelic721 is ERC721, Ownable {
     ///      contract to hold burn authority. The seed is re-derived so power, artwork and
     ///      procedural textures all visibly change on every upgrade.
     function upgradeRelic(uint256 tokenId) external returns (uint8 newTier, uint256 newPower) {
+        // --- checks ---
         _requireRelicOwner(tokenId);
 
         Relic storage relic = _relics[tokenId];
@@ -145,10 +149,8 @@ contract AetherRelic721 is ERC721, Ownable {
         if (fromTier >= MAX_TIER) revert MaxTierReached(tokenId);
 
         (uint256 shards, uint256 cores, uint256 catalysts) = upgradeCost(fromTier);
-        if (shards > 0) materials.burnFrom(msg.sender, materials.OBSIDIAN_SHARD(), shards);
-        if (cores > 0) materials.burnFrom(msg.sender, materials.AETHER_CORE(), cores);
-        if (catalysts > 0) materials.burnFrom(msg.sender, materials.ASTRAL_CATALYST(), catalysts);
 
+        // --- effects ---
         newTier = fromTier + 1;
         uint64 newSeed =
             uint64(uint256(keccak256(abi.encodePacked(relic.seed, tokenId, newTier, "AETHERFORGE"))));
@@ -161,6 +163,14 @@ contract AetherRelic721 is ERC721, Ownable {
 
         newPower = powerOf(tokenId);
         emit RelicUpgraded(tokenId, fromTier, newTier, newSeed, newPower);
+
+        // --- interactions ---
+        // Burns run last (checks-effects-interactions). ERC-1155 burns can reach the
+        // holder, so emitting first keeps the log order honest; an insufficient balance
+        // still reverts the whole upgrade, including the state written above.
+        if (shards > 0) materials.burnFrom(msg.sender, materials.OBSIDIAN_SHARD(), shards);
+        if (cores > 0) materials.burnFrom(msg.sender, materials.AETHER_CORE(), cores);
+        if (catalysts > 0) materials.burnFrom(msg.sender, materials.ASTRAL_CATALYST(), catalysts);
     }
 
     // ---------------------------------------------------------------------
@@ -211,6 +221,10 @@ contract AetherRelic721 is ERC721, Ownable {
         if (gem == 3) return 70; // Gale
         if (gem == 4) return 95; // Umbra
         if (gem == 5) return 140; // Astral
+        // Callers loop over SOCKET_COUNT (4) fixed slots, and `setSocket` already rejects
+        // gem > MAX_GEM, so this revert is unreachable from stored state and cannot be
+        // used to grief a long loop.
+        // forge-lint: disable-next-line(require-revert-in-loop)
         revert InvalidGem(gem);
     }
 
@@ -221,6 +235,7 @@ contract AetherRelic721 is ERC721, Ownable {
         if (gem == 3) return "Gale";
         if (gem == 4) return "Umbra";
         if (gem == 5) return "Astral";
+        // forge-lint: disable-next-line(require-revert-in-loop)
         revert InvalidGem(gem);
     }
 
@@ -240,7 +255,7 @@ contract AetherRelic721 is ERC721, Ownable {
         uint256 base = 100 + (entropy % 400); // 100..499
         uint256 scaled = (base * tierScalar(relic.tier)) / 100;
 
-        uint256 socketBonus;
+        uint256 socketBonus = 0;
         for (uint8 i = 0; i < SOCKET_COUNT; ++i) {
             socketBonus += gemBonus(relic.sockets[i]);
         }
@@ -427,8 +442,10 @@ contract AetherRelic721 is ERC721, Ownable {
         Relic storage relic = _relics[tokenId];
         relic.seed = seed;
         relic.tier = tier;
-        _safeMint(to, tokenId);
+        // Emit before `_safeMint`: the mint calls `onERC721Received` on contract
+        // recipients, and a reentrant receiver must not be able to reorder this log.
         emit RelicMinted(tokenId, to, seed, tier);
+        _safeMint(to, tokenId);
     }
 
     function _requireRelicOwner(uint256 tokenId) private view {

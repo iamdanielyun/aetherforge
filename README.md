@@ -58,7 +58,7 @@ The demo opens in **Demo Mode**: a local forge you can drive immediately — spi
 
 ## Verified results
 
-`forge test -vv` — **12 passed, 0 failed, 0 skipped**, and `forge build` is **warning-free** (zero `Warning (3420)`, zero lints).
+`forge test -vv` — **12 passed, 0 failed, 0 skipped**, and `forge build --deny warnings` is clean: zero `Warning (3420)`, and zero findings from Foundry's Solidity linter (`weak-prng`, `reentrancy-events`, `uninitialized-local`, `require-revert-in-loop` all addressed — see [`PORTFOLIO_PITCH.md`](./PORTFOLIO_PITCH.md#6-ci-caught-four-lint-classes-i-fixed-three-of-them-properly)).
 
 ```
 [PASS] testUpgradeBurnsMaterialsAndMutatesPower()   [PASS] testRevertsUpgradeCostPastMythic()
@@ -69,19 +69,24 @@ The demo opens in **Demo Mode**: a local forge you can drive immediately — spi
 [PASS] testRevertsSocketLockedBelowTier()           [PASS] testTokenURIRendersValidAttributesOffline()
 ```
 
-### Gas (`forge test --gas-report`, optimizer on, 200 runs)
+### Gas (`forge test --gas-report`, Foundry v1.11.0, optimizer on, 200 runs)
 
 | Contract / function | Min | Avg | Max |
 |---|---:|---:|---:|
-| `AetherRelic721` deployment | — | 3,285,720 | — |
-| `ForgeMaterials1155` deployment | — | 1,807,218 | — |
-| `upgradeRelic` | 23,811 | 47,055 | 74,035 |
+| `AetherRelic721` deployment | — | 3,282,924 | — |
+| `ForgeMaterials1155` deployment | — | 1,806,138 | — |
+| `upgradeRelic` | 23,811 | 48,365 | 74,035 |
 | `setSocket` | 24,273 | 37,852 | 55,117 |
-| `mintRelic` | 24,279 | 94,694 | 103,496 |
-| `claimStarterRelic` | 23,582 | 72,146 | 120,711 |
+| `mintRelic` | 24,279 | 94,699 | 103,502 |
+| `claimStarterRelic` | 23,582 | 72,132 | 120,682 |
+| `claimStarterPouch` | 23,559 | 71,261 | 118,963 |
+| `burnFrom` | 24,319 | 26,445 | 30,699 |
 | `powerOf` (view) | 10,177 | 10,291 | 10,449 |
 | `relicOf` (view) | 12,955 | 13,016 | 13,101 |
 | `tokenURI` (view, full on-chain SVG) | — | 373,667 | — |
+
+CI pins Foundry to `v1.11.0` rather than tracking `stable`, so a new lint rule in a
+future release can't turn the build red without a deliberate bump.
 
 ### Client ↔ chain parity
 
